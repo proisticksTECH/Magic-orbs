@@ -44,6 +44,7 @@ button:focus-visible{outline:3px solid var(--paper);outline-offset:3px}
 .tab{padding:8px 18px;font-size:.95rem;background:transparent;color:var(--paper);border:2px solid rgba(255,243,214,.45)}
 .tab:hover{background:rgba(255,243,214,.12)}
 .tab.on{background:var(--cyan);color:var(--ink);border-color:var(--cyan)}
+#lbNote{font-size:.8rem;opacity:.75}
 @media (prefers-reduced-motion:reduce){h1{transform:none}}
 </style>
 </head>
@@ -71,6 +72,7 @@ button:focus-visible{outline:3px solid var(--paper);outline-offset:3px}
   <div class="panel" role="dialog" aria-label="Leaderboard">
     <div class="tabs"><button class="tab on" id="tabWeek">This week</button><button class="tab" id="tabAll">All time</button></div>
     <div class="board" id="lbModal"></div>
+    <p id="lbNote"></p>
     <button id="lbClose">Close</button>
   </div>
 </div>
@@ -164,12 +166,12 @@ function update(dt){
 
  // spawn
  S.spawn-=d;
- const gap=is('Orb rain')?.09:Math.max(.28,.6-S.t*.004);
+ const gap=is('Orb rain')?.09:Math.max(.18,.6-S.t*.012);
  if(S.spawn<=0){
   S.spawn=gap;
   const rain=is('Orb rain'),orb=rain||rnd()<.62,flip=is('Gravity flip');
   const g=is('Giant mode')?1.5:1;
-  S.items.push({x:rnd()*W,y:flip?H+30:-30,vy:(flip?-1:1)*(120+Math.min(S.t*3,160)+rnd()*80),
+  S.items.push({x:rnd()*W,y:flip?H+30:-30,vy:(flip?-1:1)*(120+Math.min(S.t*7,360)+rnd()*80),
    r:orb?11:(16+rnd()*10)*g,orb,rot:0,vx:orb?0:(rnd()-.5)*60});
  }
 
@@ -294,7 +296,7 @@ function offerPost(score){
  pending=score;
  document.getElementById('postMsg').textContent='';
  const f=document.getElementById('post');
- f.hidden=!(DB&&myId&&score>0);
+ f.hidden=!(score>0);
  document.getElementById('nm').value=myName;
 }
 document.getElementById('postBtn').onclick=async()=>{
@@ -302,6 +304,7 @@ document.getElementById('postBtn').onclick=async()=>{
  const name=(document.getElementById('nm').value.trim()||'Player').slice(0,16);
  myName=name;try{localStorage.setItem('orbs-name',name)}catch(e){}
  try{
+  if(!DB||!myId){saveLocal(name,pending);msg.textContent='Saved on this device.';document.getElementById('post').hidden=true;return}
   const ref=DB.doc('scores/'+myId),wref=DB.doc('weekly/'+myId),wk=weekKey();
   const cur=await ref.get(),wcur=await wref.get();
   const old=cur&&cur.data()?(+cur.data().score||0):0;
@@ -344,6 +347,19 @@ document.getElementById('lbBtn').addEventListener('pointerdown',e=>e.stopPropaga
 document.getElementById('lbClose').onclick=()=>setLb(false);
 document.getElementById('lbWin').addEventListener('pointerdown',e=>{e.stopPropagation();if(e.target.id==='lbWin')setLb(false)});
 addEventListener('keydown',e=>{if(e.key==='Escape'&&lbOpen)setLb(false)});
+function localRows(){let a=[];try{a=JSON.parse(localStorage.getItem('orbs-local')||'[]')}catch(e){}return a}
+function saveLocal(name,score){
+ const a=localRows();a.push({name,score,week:weekKey(),t:Date.now()});a.sort((x,y)=>y.score-x.score);
+ try{localStorage.setItem('orbs-local',JSON.stringify(a.slice(0,50)))}catch(e){}
+ refreshLocal();
+}
+function refreshLocal(){
+ const a=localRows().sort((x,y)=>y.score-x.score),wk=weekKey();
+ const row=(r,i)=>({id:'local'+i,name:r.name,score:r.score});
+ ROWS.all=a.slice(0,10).map(row);ROWS.week=a.filter(r=>r.week===wk).slice(0,10).map(row);
+ document.getElementById('lbNote').textContent='The online leaderboard is not available in this view, so these are scores saved on this device. Open the page while signed in to Claude for the shared board.';
+ showTab();
+}
 function weekKey(){const d=new Date();d.setUTCDate(d.getUTCDate()-((d.getUTCDay()+6)%7));return d.toISOString().slice(0,10)}
 function showTab(){
  document.getElementById('tabWeek').classList.toggle('on',tab==='week');
@@ -357,7 +373,7 @@ showTab();
  try{
   const c=window.claude?await window.claude.use('db'):null;
   const u=window.claude?await window.claude.use('user'):null;
-  if(!c){renderBoard(null,'Sign in to Claude to see the leaderboard.');return}
+  if(!c){refreshLocal();return}
   DB=c;myId=u?await u.id():null;
   const t=setTimeout(()=>renderBoard(null,"Can't reach the leaderboard yet."),10000);
   const upd=k=>s=>{clearTimeout(t);ROWS[k]=s.docs.map(d=>Object.assign({id:d.id},d.data()));showTab()};
