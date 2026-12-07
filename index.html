@@ -347,9 +347,11 @@ document.getElementById('lbBtn').addEventListener('pointerdown',e=>e.stopPropaga
 document.getElementById('lbClose').onclick=()=>setLb(false);
 document.getElementById('lbWin').addEventListener('pointerdown',e=>{e.stopPropagation();if(e.target.id==='lbWin')setLb(false)});
 addEventListener('keydown',e=>{if(e.key==='Escape'&&lbOpen)setLb(false)});
-function localRows(){let a=[];try{a=JSON.parse(localStorage.getItem('orbs-local')||'[]')}catch(e){}return a}
+let MEM=[];
+function localRows(){let a=MEM;try{const s=localStorage.getItem('orbs-local');if(s)a=JSON.parse(s)}catch(e){}return a.slice()}
 function saveLocal(name,score){
  const a=localRows();a.push({name,score,week:weekKey(),t:Date.now()});a.sort((x,y)=>y.score-x.score);
+ MEM=a.slice(0,50);
  try{localStorage.setItem('orbs-local',JSON.stringify(a.slice(0,50)))}catch(e){}
  refreshLocal();
 }
